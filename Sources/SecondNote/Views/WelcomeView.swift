@@ -22,7 +22,7 @@ struct WelcomeView: View {
                         Text("No microphone").tag("")
                         ForEach(microphones, id: \.uniqueID) { Text($0.localizedName).tag($0.uniqueID) }
                     }
-                    .labelsHidden()
+                    .labelsHidden().buttonSizing(.flexible)
                     Button(action: record) { Text(recorder.isStarting ? "Starting…" : "Start recording").frame(maxWidth: .infinity) }
                         .buttonStyle(.borderedProminent).controlSize(.large)
                         .disabled(recorder.isStarting)

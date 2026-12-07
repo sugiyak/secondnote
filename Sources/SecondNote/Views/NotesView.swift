@@ -61,7 +61,7 @@ struct NotesView: View {
                 .labelsHidden().toggleStyle(.checkbox).accessibilityLabel(task.text)
             VStack(alignment: .leading, spacing: 2) {
                 editor(task.text) { new in changeTask(task.id) { $0.text = new } }
-                    .strikethrough(task.done).foregroundStyle(task.done ? .secondary : .primary)
+                    .foregroundStyle(task.done ? .secondary : .primary)
                 let details = [meeting.withNames(task.who), task.due.isEmpty ? "" : "due \(task.due)"].filter { !$0.isEmpty }
                 if !details.isEmpty { Text(details.joined(separator: "  ·  ")).font(.callout).foregroundStyle(.secondary) }
             }

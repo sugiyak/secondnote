@@ -79,6 +79,13 @@ private func say(_ text: String, from start: TimeInterval = 0) -> [Word] {
         #expect(tasks(.init(quote: "but I can add that in", text: "Add it to the list", due: "Friday")).first?.due == "")
     }
 
+    @Test func dropsADecisionThatRepeatsAnother() {
+        var draft = DraftNotes()
+        draft.decisions = ["Use tier one competitors for current stage analysis", "Agree to use tier one competitors for current stage", "Use green for the chart"]
+            .map { .init(quote: "This is due Tuesday", text: $0) }
+        #expect(NoteCheck.section(from: draft, turns: turns).decisions.map(\.text) == ["Use tier one competitors for current stage analysis", "Use green for the chart"])
+    }
+
     @Test func dropsDecisionsWithoutARealQuote() {
         var draft = DraftNotes()
         draft.decisions = [.init(quote: "we all agreed to go home", text: "Go home"), .init(quote: "This is due Tuesday", text: "Finish by Tuesday")]

@@ -126,7 +126,7 @@ struct SpeakerChip: View {
             .background(.quaternary.opacity(0.6), in: .capsule)
         }
         .buttonStyle(.plain).help("Change name")
-        .popover(isPresented: $isEditing) {
+        .popover(isPresented: $isEditing, arrowEdge: .bottom) {
             TextField("Speaker \(speaker)", text: Binding(
                 get: { meeting.speakerNames[speaker] ?? "" },
                 set: { new in library.update(meeting.id) { $0.speakerNames[speaker] = new } }))

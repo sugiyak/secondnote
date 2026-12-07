@@ -16,6 +16,7 @@ cp "$(swift build -c release --scratch-path "$WORK/swift" --show-bin-path)/Secon
 cp Resources/Info.plist "$app/Contents/"
 cp Resources/AppIcon.icns "$app/Contents/Resources/"
 cp -R "$WORK/speakers" "$app/Contents/Resources/speakers"
+cp Resources/Nemotron-LICENSE.txt "$app/Contents/Resources/speakers/"
 
 # Sign from the inside out: first the speaker program and its libraries, then the app.
 identity="${IDENTITY:--}"

@@ -28,12 +28,11 @@ public struct DraftNotes: Sendable {
 /// and anything whose quote was never said is thrown away.
 public enum NoteCheck {
     public static func section(from draft: DraftNotes, turns: [Turn]) -> Section {
-        var seen: Set<[String]> = []
         let everything = turns.flatMap { words($0.text) }
 
         let decisions = draft.decisions.compactMap { item -> Decision? in
             let text = tidy(item.text)
-            guard let turn = find(item.quote, in: turns), !text.isEmpty, seen.insert(words(text)).inserted else { return nil }
+            guard let turn = find(item.quote, in: turns), !text.isEmpty else { return nil }
             return Decision(text: text, time: turn.start)
         }
 
@@ -42,7 +41,6 @@ public enum NoteCheck {
             guard let turn = find(item.quote, in: turns), words(text).count > 2 else { return nil }
             let promised = item.quote.contains(promise)
             guard promised || item.quote.contains(request), !item.quote.contains(notATask) else { return nil }
-            guard seen.insert(words(text)).inserted else { return nil }
             // "I'll look for…" belongs to whoever said it, even when the model left the name out.
             let who = blankIfNone(item.who)
             let due = blankIfNone(item.due)
@@ -55,7 +53,20 @@ public enum NoteCheck {
 
         return Section(
             start: turns.first?.start ?? 0, title: blankIfNone(draft.title), summary: blankIfNone(draft.summary),
-            decisions: decisions, tasks: tasks)
+            decisions: withoutRepeats(decisions, \.text), tasks: withoutRepeats(tasks, \.text))
+    }
+
+    /// Drops items that say almost the same as an earlier one.
+    private static func withoutRepeats<T>(_ items: [T], _ text: (T) -> String) -> [T] {
+        var kept: [(item: T, words: Set<String>)] = []
+        for item in items {
+            let new = Set(words(text(item)))
+            let isRepeat = kept.contains { old in
+                Double(new.intersection(old.words).count) >= 0.8 * Double(min(new.count, old.words.count))
+            }
+            if !isRepeat { kept.append((item, new)) }
+        }
+        return kept.map(\.item)
     }
 
     /// Finds the turn a quote comes from: four words in a row (or the whole quote, if shorter) must match.
