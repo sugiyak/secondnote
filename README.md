@@ -56,7 +56,9 @@ The first build downloads the speaker model, about 115 MB.
 In `~/Library/Application Support/SecondNote/Meetings`, one folder per meeting. Deleting a meeting
 moves its folder to the Trash.
 
-## Licenses of the parts inside the app
+## Licenses
+
+SecondNote's own code is under the [MIT license](LICENSE). The app also contains:
 
 - Nemotron 3 Diarization by NVIDIA: [OpenMDW 1.1](Resources/Nemotron-LICENSE.txt)
 - NeMo-Speech.cpp by NVIDIA and the libraries it uses: see `speakers/share/licenses` inside the app
