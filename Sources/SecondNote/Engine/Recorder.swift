@@ -33,7 +33,8 @@ import Observation
         do {
             let writer = ClipWriter(folder: folder, kind: "system", began: began)
             let system = SystemAudio(writer: writer)
-            try system.start()
+            // The first time, this waits for the answer to macOS's permission question.
+            try await Task.detached { try system.start() }.value
             self.system = system
             systemWriter = writer
         } catch {

@@ -10,18 +10,16 @@ final class SystemAudio: @unchecked Sendable {
     private var device = AudioObjectID(kAudioObjectUnknown)
     private var callback: AudioDeviceIOProcID?
     private var listener: AudioObjectPropertyListenerBlock?
+    private var rateListener: AudioObjectPropertyListenerBlock?
 
     init(writer: ClipWriter) { self.writer = writer }
 
     func start() throws {
-        try queue.sync { try open() }
-        // Plugging in headphones changes the output device, and the tap has to follow.
-        let listener: AudioObjectPropertyListenerBlock = { [weak self] _, _ in
-            guard let self else { return }
-            close()
-            writer.startNewFile()
-            try? open()
+        try queue.sync {
+            do { try open() } catch { close(); throw error }
         }
+        // Plugging in headphones changes the output device, and the tap has to follow.
+        let listener: AudioObjectPropertyListenerBlock = { [weak self] _, _ in self?.reopen() }
         self.listener = listener
         var address = Self.defaultOutput
         AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &address, queue, listener)
@@ -34,6 +32,15 @@ final class SystemAudio: @unchecked Sendable {
         }
         listener = nil
         queue.sync { close(); writer.startNewFile() }
+    }
+
+    private func reopen() {
+        close()
+        writer.startNewFile()
+        do { try open() } catch {
+            close()
+            writer.report("The Mac's sound is no longer being recorded. Stop and start again. \(error.localizedDescription)")
+        }
     }
 
     private func open() throws {
@@ -62,6 +69,10 @@ final class SystemAudio: @unchecked Sendable {
         var stream = AudioStreamBasicDescription()
         var size = UInt32(MemoryLayout.size(ofValue: stream))
         try check(AudioObjectGetPropertyData(tap, &address, 0, nil, &size, &stream))
+        // The tap may say 48,000 samples per second while the speakers, and so the sound that arrives,
+        // run at 44,100. Believing the tap would make the recording too fast.
+        let rate = try sampleRate()
+        stream.mSampleRate = rate
         guard let format = AVAudioFormat(streamDescription: &stream) else { throw UserError("This Mac's sound format isn't supported.") }
 
         let writer = writer
@@ -70,9 +81,31 @@ final class SystemAudio: @unchecked Sendable {
             writer.write(buffer)
         })
         try check(AudioDeviceStart(device, callback))
+
+        let rateListener: AudioObjectPropertyListenerBlock = { [weak self] _, _ in
+            guard let self, let new = try? sampleRate(), new != rate else { return }
+            reopen()
+        }
+        self.rateListener = rateListener
+        address = Self.address(kAudioDevicePropertyNominalSampleRate)
+        AudioObjectAddPropertyListenerBlock(device, &address, queue, rateListener)
+    }
+
+    private func sampleRate() throws -> Double {
+        var rate = 0.0
+        var size = UInt32(MemoryLayout.size(ofValue: rate))
+        var address = Self.address(kAudioDevicePropertyNominalSampleRate)
+        let status = AudioObjectGetPropertyData(device, &address, 0, nil, &size, &rate)
+        guard status == noErr, rate > 0 else { throw UserError("This Mac's sound format isn't supported.") }
+        return rate
     }
 
     private func close() {
+        if let rateListener {
+            var address = Self.address(kAudioDevicePropertyNominalSampleRate)
+            AudioObjectRemovePropertyListenerBlock(device, &address, queue, rateListener)
+        }
+        rateListener = nil
         if let callback {
             AudioDeviceStop(device, callback)
             AudioDeviceDestroyIOProcID(device, callback)
@@ -86,7 +119,6 @@ final class SystemAudio: @unchecked Sendable {
 
     private func check(_ status: OSStatus) throws {
         guard status != noErr else { return }
-        close()
         throw UserError("This Mac's sound can't be recorded (error \(status)).")
     }
 
