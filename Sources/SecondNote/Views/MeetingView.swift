@@ -13,7 +13,8 @@ struct MeetingView: View {
     @State private var problem: String?
 
     var body: some View {
-        Group {
+        // Not a Group: one without content never runs its task, so the player below wouldn't be made.
+        ZStack {
             switch meeting.state {
             case .ready: if let player { ready(player) }
             case .processing: processing
